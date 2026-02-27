@@ -1305,6 +1305,12 @@ body {
     color: var(--accent-blue);
 }
 
+.time-slot.selected {
+    background: var(--accent-blue);
+    color: white;
+    border-color: var(--accent-blue);
+}
+
 .schedule-header {
     margin-bottom: 32px;
 }

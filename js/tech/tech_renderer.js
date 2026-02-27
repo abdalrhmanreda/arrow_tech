@@ -278,12 +278,29 @@ function renderScheduleSection() {
     const section = document.querySelector('.schedule');
     if (!section) return;
 
+    // Dynamic Date Logic
+    const now = new Date();
+    const currentMonth = now.toLocaleString('default', { month: 'long' });
+    const currentYear = now.getFullYear();
+    const currentDay = now.getDate();
+
+    // Get number of days in month and start day of week
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const firstDayIndex = new Date(now.getFullYear(), now.getMonth(), 1).getDay(); // 0 = Sunday
+
     // Generate calendar days
     let calendarDays = "";
-    for (let i = 1; i <= 30; i++) {
-        const isSelected = i === 15 ? "selected" : "";
-        const isToday = i === 8 ? "today" : "";
-        calendarDays += `<div class="calendar-day ${isSelected} ${isToday}">${i}</div>`;
+
+    // Add empty slots for days before the 1st
+    for (let i = 0; i < firstDayIndex; i++) {
+        calendarDays += `<div class="calendar-day empty"></div>`;
+    }
+
+    // Add days of the month
+    for (let i = 1; i <= daysInMonth; i++) {
+        // Mark today as selected/today
+        const isToday = i === currentDay ? "today selected" : "";
+        calendarDays += `<div class="calendar-day ${isToday}">${i}</div>`;
     }
 
     section.innerHTML = `
@@ -291,7 +308,7 @@ function renderScheduleSection() {
             <div class="calendar-wrapper">
                 <div class="calendar-header">
                     <button class="calendar-nav">&lt;</button>
-                    <h3>October 2023</h3>
+                    <h3>${currentMonth} ${currentYear}</h3>
                     <button class="calendar-nav">&gt;</button>
                 </div>
                 <div class="calendar-weekdays">
@@ -313,24 +330,24 @@ function renderScheduleSection() {
                 <form class="schedule-form">
                     <div class="form-group">
                         <label>Full Name</label>
-                        <input type="text" class="form-control" placeholder="John Doe">
+                        <input type="text" id="schedule-name" class="form-control" placeholder="John Doe" required>
                     </div>
                     <div class="form-group">
                         <label>Email Address</label>
-                        <input type="email" class="form-control" placeholder="john@example.com">
+                        <input type="email" id="schedule-email" class="form-control" placeholder="john@example.com" required>
                     </div>
                      <div class="form-group">
                         <label>Video Call Preference</label>
                         <div class="video-options">
                             <label class="video-option">
-                                <input type="radio" name="video" checked>
+                                <input type="radio" name="video" value="Zoom" checked>
                                 <span class="video-box">
                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-video"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
                                    Zoom
                                 </span>
                             </label>
                             <label class="video-option">
-                                <input type="radio" name="video">
+                                <input type="radio" name="video" value="Google Meet">
                                 <span class="video-box">
                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-camera"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
                                    Google Meet

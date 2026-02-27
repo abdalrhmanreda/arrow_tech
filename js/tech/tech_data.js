@@ -117,13 +117,13 @@ const techData = {
                 features: ["React, Vue, Angular", "E-commerce Platforms", "Content Management", "SEO Optimization"],
                 gradient: "linear-gradient(135deg, #8B5CF6, #3B82F6)"
             },
-            {
-                icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-shield"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`,
-                title: "Cybersecurity",
-                description: "Comprehensive security solutions to protect your digital assets.",
-                features: ["Security Audits", "Penetration Testing", "Compliance & GDPR", "24/7 Monitoring"],
-                gradient: "linear-gradient(135deg, #EC4899, #F59E0B)"
-            }
+            // {
+            //     icon: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-shield"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`,
+            //     title: "Cybersecurity",
+            //     description: "Comprehensive security solutions to protect your digital assets.",
+            //     features: ["Security Audits", "Penetration Testing", "Compliance & GDPR", "24/7 Monitoring"],
+            //     gradient: "linear-gradient(135deg, #EC4899, #F59E0B)"
+            // }
         ]
     },
 
@@ -318,6 +318,7 @@ const techData = {
                 items: [
                     { text: "Home", href: "#home" },
                     { text: "Who We Are", href: "#about" },
+                    { text: "Careers", href: "careers.html" },
                     { text: "Process", href: "#process" },
                     { text: "Schedule", href: "#schedule" }
                 ]
