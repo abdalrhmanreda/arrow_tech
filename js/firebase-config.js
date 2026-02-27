@@ -16,9 +16,25 @@ const firebaseConfig = {
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-const db = getFirestore(app);
 
-console.log("Firebase initialized successfully");
+// Initialize Analytics & Firestore with safety checks
+let analytics = null;
+let db = null;
+
+try {
+    analytics = getAnalytics(app);
+    console.log("Firebase Analytics initialized");
+} catch (e) {
+    console.warn("Firebase Analytics could not be initialized:", e.message);
+}
+
+try {
+    db = getFirestore(app);
+    console.log("Firestore initialized successfully");
+} catch (e) {
+    console.error("Firestore initialization failed:", e);
+}
+
+console.log("Firebase initialization attempt complete");
 
 export { app, analytics, db };

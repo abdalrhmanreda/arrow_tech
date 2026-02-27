@@ -13,6 +13,17 @@
     <link rel="stylesheet" type='text/css' href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" />
 
     <link rel="stylesheet" href="style/tech/tech.css">
+
+    <!-- Fail-safe: Hide loading screen if JS fails to load -->
+    <script>
+        setTimeout(function () {
+            var loader = document.getElementById('loadingScreen');
+            if (loader && !loader.classList.contains('hidden')) {
+                console.log("Fail-safe: Hiding loading screen after timeout");
+                loader.classList.add('hidden');
+            }
+        }, 5000); 
+    </script>
 </head>
 
 <body>

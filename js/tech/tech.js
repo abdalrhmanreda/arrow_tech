@@ -4,12 +4,26 @@
 import { db } from "../firebase-config.js";
 import { collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-window.addEventListener('load', () => {
-    setTimeout(() => {
-        const loadingScreen = document.getElementById('loadingScreen');
-        if (loadingScreen) loadingScreen.classList.add('hidden');
-    }, 500);
-});
+// Loading screen removal logic
+function hideLoadingScreen() {
+    const loadingScreen = document.getElementById('loadingScreen');
+    if (loadingScreen && !loadingScreen.classList.contains('hidden')) {
+        console.log("Hiding loading screen...");
+        setTimeout(() => {
+            loadingScreen.classList.add('hidden');
+        }, 500);
+    }
+}
+
+// Handle load event or check if already loaded
+if (document.readyState === 'complete') {
+    hideLoadingScreen();
+} else {
+    window.addEventListener('load', hideLoadingScreen);
+}
+
+// Emergency fallback to ensure loading screen is removed
+setTimeout(hideLoadingScreen, 3000);
 
 // ================================
 // 🌓 THEME TOGGLE
@@ -119,7 +133,9 @@ function animateCounter(element) {
 // 🎨 REVEAL ON SCROLL
 // ================================
 // Initialize after content is rendered
-window.addEventListener('tech-content-rendered', () => {
+// Initialize after content is rendered
+function initializeContent() {
+    console.log("Initializing content animations and forms...");
     const revealElements = document.querySelectorAll('.reveal');
     const revealObserver = new IntersectionObserver((entries) => {
         entries.forEach((entry, index) => {
@@ -149,7 +165,21 @@ window.addEventListener('tech-content-rendered', () => {
 
     // Initialize Forms after content is rendered
     setupForms();
-});
+}
+
+// Listen for the event or check if already rendered
+if (document.querySelector('.hero-container')) {
+    initializeContent();
+} else {
+    window.addEventListener('tech-content-rendered', initializeContent);
+}
+
+// Fallback in case the event is missed
+setTimeout(() => {
+    if (document.querySelectorAll('.reveal').length > 0 && !document.querySelector('.reveal.active')) {
+        initializeContent();
+    }
+}, 2000);
 
 
 // ================================
