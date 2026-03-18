@@ -203,7 +203,6 @@ function setupForms() {
             try {
                 const name = document.getElementById('name').value;
                 const email = document.getElementById('email').value;
-                const phone = document.getElementById('phone')?.value || "";
                 const service = document.getElementById('service').value;
                 const message = document.getElementById('message').value;
 
@@ -213,7 +212,6 @@ function setupForms() {
                 const addDocPromise = addDoc(collection(db, "messages"), {
                     name,
                     email,
-                    phone,
                     service,
                     message,
                     timestamp: serverTimestamp(),

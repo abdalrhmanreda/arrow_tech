@@ -25,13 +25,14 @@ function renderHeroSection() {
     if (!section) return;
 
     section.innerHTML = `
-        <div class="hero-bg">
-            <div class="hero-shape hero-shape-1"></div>
-            <div class="hero-shape hero-shape-2"></div>
-            <div class="hero-shape hero-shape-3"></div>
-        </div>
-
         <div class="hero-container">
+            <div class="hero-bg" style="--hero-image: url('${hero.backgroundImage}')">
+                <div class="hero-image"></div>
+                <div class="hero-overlay"></div>
+                <div class="hero-shape hero-shape-1"></div>
+                <div class="hero-shape hero-shape-2"></div>
+            </div>
+
             <div class="hero-content">
                 <div class="hero-badge">
       
@@ -45,6 +46,15 @@ function renderHeroSection() {
                 </p>
                 <div class="hero-actions">
                     ${hero.buttons.map(btn => `<a href="${btn.href}" class="btn btn-${btn.type}">${btn.text}</a>`).join('')}
+                </div>
+
+                <div class="hero-metrics">
+                    ${hero.metrics.map(metric => `
+                        <div class="hero-metric-item">
+                            <span class="hero-metric-value">${metric.value}</span>
+                            <span class="hero-metric-label">${metric.label}</span>
+                        </div>
+                    `).join('')}
                 </div>
             </div>
 

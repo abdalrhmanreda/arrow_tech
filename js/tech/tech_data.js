@@ -5,16 +5,22 @@
 const techData = {
     // Hero Section
     hero: {
-        badge: "Enterprise Technology Solutions",
+        badge: "Arrow Tech Studio",
         title: {
-            text: "Building the ",
-            highlight: "Future",
-            end: " of Digital Innovation"
+            text: "BUILD ",
+            highlight: "SMART",
+            end: " SOFTWARE"
         },
-        description: "We craft cutting-edge software solutions that transform businesses and drive digital excellence. From AI-powered applications to cloud-native architectures.",
+        description: "We design and ship high-performance products for startups and enterprises with a focus on speed, usability, and measurable growth.",
+        backgroundImage: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2200&q=80",
+        metrics: [
+            { value: "120+", label: "Projects Delivered" },
+            { value: "40+", label: "Tech Experts" },
+            { value: "95%", label: "Client Retention" }
+        ],
         buttons: [
-            { text: "Get a Free Consultation", href: "#schedule", type: "primary" },
-            { text: "View Our Work", href: "#portfolio", type: "secondary" }
+            { text: "Book a Discovery Call", href: "#schedule", type: "primary" },
+            { text: "Explore Services", href: "#services", type: "secondary" }
         ],
         floatingCards: [
             {
@@ -277,7 +283,6 @@ const techData = {
         description: "Have a project in mind? We'd love to hear from you. Get in touch and let's start the conversation.",
         details: [
             { icon: "📧", label: "Email", value: "arrows.info.company@gmail.com" },
-            { icon: "📞", label: "Phone", value: "01111400729" },
             { icon: "📍", label: "Office", value: "6 Octobar, Giza, Egypt" }
         ],
         form: {
@@ -285,7 +290,6 @@ const techData = {
             fields: [
                 { id: "name", label: "Full Name", type: "text", placeholder: "John Doe", required: true },
                 { id: "email", label: "Email Address", type: "email", placeholder: "john@company.com", required: true },
-                { id: "phone", label: "Phone Number", type: "tel", placeholder: "+20 123 456 7890", required: false },
                 {
                     id: "service",
                     label: "Service Interested In",
@@ -337,12 +341,11 @@ const techData = {
                 items: [
                     { text: "Get a Consultation", href: "#schedule" },
                     { text: "Send a Message", href: "#contact" },
-                    { text: "arrows.info.company@gmail.com", href: "mailto:arrows.info.company@gmail.com" },
-                    { text: "01111400729", href: "tel:+201111400729" }
+                    { text: "arrows.info.company@gmail.com", href: "mailto:arrows.info.company@gmail.com" }
                 ]
             }
         ],
-        copyright: "© 2024 Arrow Tech. All rights reserved. Building the future, one line of code at a time."
+        copyright: "© 2026 Arrow Tech. All rights reserved. Building the future, one line of code at a time."
     }
 };
 
