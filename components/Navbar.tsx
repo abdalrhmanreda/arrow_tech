@@ -3,10 +3,21 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ThemeToggle from "./ThemeToggle";
+import Brand from "./ui/Brand";
+import Icon from "./ui/Icon";
 
 interface NavbarProps {
   currentPath?: string;
 }
+
+const NAV_ITEMS: Array<{ label: string; href: string; section?: string; path?: string }> = [
+  { label: "About", href: "/#about", section: "about" },
+  { label: "Services", href: "/#services", section: "services" },
+  { label: "Process", href: "/#process", section: "process" },
+  { label: "Work", href: "/#portfolio", section: "portfolio" },
+  { label: "Schedule", href: "/#schedule", section: "schedule" },
+  { label: "Careers", href: "/careers", path: "/careers" },
+];
 
 export default function Navbar({ currentPath = "/" }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
@@ -14,117 +25,94 @@ export default function Navbar({ currentPath = "/" }: NavbarProps) {
   const [activeSection, setActiveSection] = useState("home");
 
   useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 80) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
-      }
+    let frame = 0;
 
-      const sections = document.querySelectorAll("section[id]");
+    const update = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 32);
+
       let current = "home";
-      sections.forEach((section) => {
-        const top = (section as HTMLElement).offsetTop;
-        if (window.scrollY >= top - 200) {
-          current = section.getAttribute("id") || "home";
+      document.querySelectorAll<HTMLElement>("section[id]").forEach((section) => {
+        if (window.scrollY >= section.offsetTop - 200) {
+          current = section.id || "home";
         }
       });
       setActiveSection(current);
     };
 
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    const handleScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
-  return (
-    <nav className={`navbar ${scrolled ? "scrolled" : ""}`} id="navbar">
-      <div className="nav-container">
-        <Link href="/" className="logo">
-          <img
-            src="/logo.svg"
-            alt="Arrow Tech"
-            className="logo-icon"
-            width={34}
-            height={34}
-          />
-          <span>
-            Arrow <span style={{ fontWeight: 400 }}>Tech</span>
-          </span>
-        </Link>
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen]);
 
-        <ul className={`nav-menu ${mobileMenuOpen ? "active" : ""}`} id="navMenu">
-          <li>
-            <Link
-              href="/#home"
-              className={`nav-link ${activeSection === "home" && currentPath === "/" ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Home
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/#about"
-              className={`nav-link ${activeSection === "about" ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Who We Are
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/#services"
-              className={`nav-link ${activeSection === "services" ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Services
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/#process"
-              className={`nav-link ${activeSection === "process" ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Process
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/#schedule"
-              className={`nav-link ${activeSection === "schedule" ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Schedule
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/careers"
-              className={`nav-link ${currentPath === "/careers" ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Careers
+  const closeMenu = () => setMobileMenuOpen(false);
+
+  return (
+    <header
+      className={`site-header ${scrolled ? "is-scrolled" : ""} ${mobileMenuOpen ? "is-open" : ""}`}
+      id="navbar"
+    >
+      <nav className="container nav-container" aria-label="Primary">
+        <Brand />
+
+        <ul className={`nav-menu ${mobileMenuOpen ? "is-open" : ""}`} id="navMenu">
+          {NAV_ITEMS.map((item) => {
+            const isActive = item.path
+              ? currentPath === item.path
+              : currentPath === "/" && activeSection === item.section;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className={`nav-link ${isActive ? "active" : ""}`}
+                  aria-current={isActive ? (item.path ? "page" : "location") : undefined}
+                  onClick={closeMenu}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+          <li className="nav-menu-cta">
+            <Link href="/#contact" className="btn btn-primary btn-block" onClick={closeMenu}>
+              Get Started
             </Link>
           </li>
         </ul>
 
         <div className="nav-actions">
           <ThemeToggle />
-          <Link href="/#contact" className="btn btn-primary">
+          <Link href="/#contact" className="btn btn-primary nav-cta">
             Get Started
           </Link>
           <button
-            className={`mobile-toggle ${mobileMenuOpen ? "active" : ""}`}
+            type="button"
+            className="icon-btn nav-toggle"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle menu"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="navMenu"
           >
-            <span></span>
-            <span></span>
-            <span></span>
+            <Icon name={mobileMenuOpen ? "close" : "menu"} size={20} />
           </button>
         </div>
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }

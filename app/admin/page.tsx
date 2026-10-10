@@ -1,49 +1,19 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { db, auth } from "@/lib/firebase";
 import { collection, getDocs, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from "firebase/auth";
-
-interface MessageDoc {
-  id: string;
-  name?: string;
-  email?: string;
-  service?: string;
-  message?: string;
-  status?: string;
-  timestamp?: { toDate: () => Date };
-}
-
-interface ScheduleDoc {
-  id: string;
-  name?: string;
-  email?: string;
-  date?: string;
-  time?: string;
-  videoPlatform?: string;
-  status?: string;
-  timestamp?: { toDate: () => Date };
-}
-
-interface ApplicationDoc {
-  id: string;
-  name?: string;
-  email?: string;
-  phone?: string;
-  position?: string;
-  experience?: string;
-  cvLink?: string;
-  portfolioLink?: string;
-  timestamp?: { toDate: () => Date };
-}
-
-interface DeleteTarget {
-  ids: string[];
-  type: "message" | "schedule" | "application";
-  title?: string;
-}
+import AdminShell, { type AdminNavGroup } from "@/components/admin/AdminShell";
+import DataTable from "@/components/admin/DataTable";
+import LoginScreen from "@/components/admin/LoginScreen";
+import { TABS, TAB_KEYS } from "@/components/admin/tabs";
+import type { AnyDoc, ApplicationDoc, DeleteTarget, MessageDoc, ScheduleDoc, TabKey } from "@/components/admin/types";
+import Alert from "@/components/ui/Alert";
+import Dialog from "@/components/ui/Dialog";
+import Icon from "@/components/ui/Icon";
+import PageHeader from "@/components/ui/PageHeader";
+import Toast, { useToast } from "@/components/ui/Toast";
 
 const fetchWithTimeout = async <T,>(promise: Promise<T>, ms: number = 2000): Promise<T> => {
   return Promise.race([
@@ -52,98 +22,83 @@ const fetchWithTimeout = async <T,>(promise: Promise<T>, ms: number = 2000): Pro
   ]);
 };
 
+/** Loads a collection newest-first, falling back to an unordered read. Returns null when both fail. */
+const loadCollection = async <T,>(name: string): Promise<T[] | null> => {
+  const toList = (snap: Awaited<ReturnType<typeof getDocs>>) => {
+    // A cache-only snapshot means the server was not reached. Without this check an offline
+    // dashboard would report "no records" instead of a load failure.
+    if (snap.metadata.fromCache) throw new Error("Offline");
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) }) as T);
+  };
+
+  try {
+    return toList(await fetchWithTimeout(getDocs(query(collection(db, name), orderBy("timestamp", "desc")))));
+  } catch {
+    try {
+      return toList(await fetchWithTimeout(getDocs(collection(db, name))));
+    } catch {
+      return null;
+    }
+  }
+};
+
 export default function AdminDashboardPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [email, setEmail] = useState("arrows.info.company@gmail.com");
   const [password, setPassword] = useState("arrows.info.company@gmail.com");
-  const [authError, setAuthError] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<"messages" | "schedules" | "applications">("messages");
+  const [activeTab, setActiveTab] = useState<TabKey>("messages");
 
   const [messages, setMessages] = useState<MessageDoc[]>([]);
   const [schedules, setSchedules] = useState<ScheduleDoc[]>([]);
   const [applications, setApplications] = useState<ApplicationDoc[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [failedTabs, setFailedTabs] = useState<TabKey[]>([]);
+
+  // Table view state
+  const [search, setSearch] = useState("");
+  const [filterValue, setFilterValue] = useState("");
+  const [detailRow, setDetailRow] = useState<AnyDoc | null>(null);
 
   // Deletion & Selection States
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [toastMessage, setToastMessage] = useState("");
+  const { toast, show: showToast, dismiss: dismissToast } = useToast();
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage("");
-    }, 3500);
-  };
-
-  const handleTabChange = (tab: "messages" | "schedules" | "applications") => {
+  const handleTabChange = (tab: TabKey) => {
     setActiveTab(tab);
     setSelectedIds([]);
+    setSearch("");
+    setFilterValue("");
   };
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      // Load Messages
-      try {
-        const msgQuery = query(collection(db, "messages"), orderBy("timestamp", "desc"));
-        const msgSnap = await fetchWithTimeout(getDocs(msgQuery));
-        const msgList: MessageDoc[] = [];
-        msgSnap.forEach((doc) => msgList.push({ id: doc.id, ...doc.data() } as MessageDoc));
-        setMessages(msgList);
-      } catch {
-        try {
-          const msgSnap = await fetchWithTimeout(getDocs(collection(db, "messages")));
-          const msgList: MessageDoc[] = [];
-          msgSnap.forEach((doc) => msgList.push({ id: doc.id, ...doc.data() } as MessageDoc));
-          setMessages(msgList);
-        } catch {
-          // ignore offline
-        }
-      }
+      const [msgList, schList, appList] = await Promise.all([
+        loadCollection<MessageDoc>("messages"),
+        loadCollection<ScheduleDoc>("schedules"),
+        loadCollection<ApplicationDoc>("applications"),
+      ]);
 
-      // Load Schedules
-      try {
-        const schQuery = query(collection(db, "schedules"), orderBy("timestamp", "desc"));
-        const schSnap = await fetchWithTimeout(getDocs(schQuery));
-        const schList: ScheduleDoc[] = [];
-        schSnap.forEach((doc) => schList.push({ id: doc.id, ...doc.data() } as ScheduleDoc));
-        setSchedules(schList);
-      } catch {
-        try {
-          const schSnap = await fetchWithTimeout(getDocs(collection(db, "schedules")));
-          const schList: ScheduleDoc[] = [];
-          schSnap.forEach((doc) => schList.push({ id: doc.id, ...doc.data() } as ScheduleDoc));
-          setSchedules(schList);
-        } catch {
-          // ignore offline
-        }
-      }
+      // A failed load keeps the rows already on screen instead of showing a false empty state.
+      if (msgList) setMessages(msgList);
+      if (schList) setSchedules(schList);
+      if (appList) setApplications(appList);
 
-      // Load Applications
-      try {
-        const appQuery = query(collection(db, "applications"), orderBy("timestamp", "desc"));
-        const appSnap = await fetchWithTimeout(getDocs(appQuery));
-        const appList: ApplicationDoc[] = [];
-        appSnap.forEach((doc) => appList.push({ id: doc.id, ...doc.data() } as ApplicationDoc));
-        setApplications(appList);
-      } catch {
-        try {
-          const appSnap = await fetchWithTimeout(getDocs(collection(db, "applications")));
-          const appList: ApplicationDoc[] = [];
-          appList.push(...appSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() } as ApplicationDoc)));
-          setApplications(appList);
-        } catch {
-          // ignore offline
-        }
-      }
+      const failed: TabKey[] = [];
+      if (!msgList) failed.push("messages");
+      if (!schList) failed.push("schedules");
+      if (!appList) failed.push("applications");
+      setFailedTabs(failed);
     } catch (err) {
       console.error("Error loading dashboard data:", err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }, []);
 
@@ -174,47 +129,54 @@ export default function AdminDashboardPage() {
       setSelectedIds((prev) => prev.filter((id) => !deleteTarget.ids.includes(id)));
 
       const count = deleteTarget.ids.length;
-      const label =
-        deleteTarget.type === "message"
-          ? count > 1 ? "Messages" : "Message"
-          : deleteTarget.type === "schedule"
-          ? count > 1 ? "Schedules" : "Schedule"
-          : count > 1 ? "Applications (CVs)" : "Application (CV)";
+      const tab = TAB_KEYS.find((key) => TABS[key].deleteType === deleteTarget.type)!;
+      const label = TABS[tab].noun[count > 1 ? 1 : 0];
 
-      showToast(`Successfully deleted ${count} ${label}`);
+      showToast("success", `Successfully deleted ${count} ${label}`);
     } catch (err: any) {
       console.error("Error deleting from Firestore:", err);
-      showToast(`Failed to delete: ${err?.message || "Unknown error"}`);
+      showToast("error", `Failed to delete: ${err?.message || "Unknown error"}`);
     } finally {
       setIsDeleting(false);
       setDeleteTarget(null);
     }
   };
 
-  // Selection helpers for active tab
-  const currentItems =
-    activeTab === "messages"
-      ? messages
-      : activeTab === "schedules"
-      ? schedules
-      : applications;
-
-  const allSelected =
-    currentItems.length > 0 &&
-    currentItems.every((item) => selectedIds.includes(item.id));
-
-  const toggleSelectAll = () => {
-    if (allSelected) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(currentItems.map((item) => item.id));
-    }
+  const config = TABS[activeTab];
+  const rowsByTab: Record<TabKey, AnyDoc[]> = {
+    messages: messages as AnyDoc[],
+    schedules: schedules as AnyDoc[],
+    applications: applications as AnyDoc[],
   };
+  const currentItems = rowsByTab[activeTab];
 
-  const toggleSelectOne = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+  const filterOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(currentItems.map((item) => config.filter.value(item)).filter((v): v is string => Boolean(v)))
+      ).sort((a, b) => a.localeCompare(b)),
+    [currentItems, config]
+  );
+
+  const filteredItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return currentItems.filter((item) => {
+      if (filterValue && config.filter.value(item) !== filterValue) return false;
+      if (!term) return true;
+      return config.searchFields.some((field) => String(item[field] ?? "").toLowerCase().includes(term));
+    });
+  }, [currentItems, search, filterValue, config]);
+
+  const isFiltering = Boolean(search.trim() || filterValue);
+
+  // Selection only ever covers rows the user can see, so a batch delete cannot hit hidden rows.
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setSelectedIds([]);
+  };
+  const updateFilter = (value: string) => {
+    setFilterValue(value);
+    setSelectedIds([]);
   };
 
   useEffect(() => {
@@ -241,7 +203,6 @@ export default function AdminDashboardPage() {
   const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setIsLoggingIn(true);
-    setAuthError("");
 
     try {
       if (auth && email.trim() && password.trim()) {
@@ -270,530 +231,286 @@ export default function AdminDashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="login-screen">
-        <div className="login-card">
-          <div className="login-header">
-            <div className="login-brand-icon">🏹</div>
-            <h2>Arrow Tech</h2>
-            <p className="login-subtitle">Firebase Admin Portal</p>
-          </div>
-
-          <form onSubmit={handleLogin} className="login-form">
-            <div className="input-group">
-              <label className="input-label">Admin Email</label>
-              <div className="input-wrapper">
-                <span className="input-icon">📧</span>
-                <input
-                  type="email"
-                  placeholder="arrows.info.company@gmail.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Admin Password</label>
-              <div className="input-wrapper">
-                <span className="input-icon">🔒</span>
-                <input
-                  type="password"
-                  placeholder="Enter password..."
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleLogin(e);
-                  }}
-                  required
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="login-submit-btn"
-              disabled={isLoggingIn}
-            >
-              {isLoggingIn ? "Authenticating..." : "Sign In to Admin Portal →"}
-            </button>
-          </form>
-
-          <div className="login-footer">
-            <Link href="/" className="back-home-link">
-              ← Return to Main Site
-            </Link>
-          </div>
-        </div>
-      </div>
+      <LoginScreen
+        email={email}
+        password={password}
+        onEmailChange={setEmail}
+        onPasswordChange={setPassword}
+        onSubmit={handleLogin}
+        loading={isLoggingIn}
+      />
     );
   }
 
+  const groups: AdminNavGroup[] = Array.from(new Set(TAB_KEYS.map((key) => TABS[key].group))).map((label) => ({
+    label,
+    items: TAB_KEYS.filter((key) => TABS[key].group === label).map((key) => ({
+      key,
+      label: TABS[key].label,
+      icon: TABS[key].icon,
+      count: rowsByTab[key].length,
+    })),
+  }));
+
+  const isInitialLoad = loading && !hasLoaded;
+  const rowLabel = (row: AnyDoc) => `${config.noun[0].toLowerCase()} from ${row.name || "user"}`;
+
   return (
-    <div className="dashboard-container">
-      {/* Sidebar */}
-      <aside className="sidebar">
-        <div className="logo">
-          <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <img src="/logo.svg" alt="Arrow Tech" style={{ width: "24px", height: "24px", objectFit: "contain" }} />
-            Arrow Tech
-          </h2>
-          <span style={{ fontSize: "12px", color: "#8a8a86", marginTop: "4px", display: "block" }}>Admin Control Panel</span>
-        </div>
-        <nav>
-          <div className="nav-section-label">Inbox</div>
-          <button
-            className={`nav-item ${activeTab === "messages" ? "active" : ""}`}
-            onClick={() => handleTabChange("messages")}
-          >
-            <span>📧</span> Messages
-            <span style={{ marginLeft: "auto", opacity: 0.8, fontSize: "12px" }}>{messages.length}</span>
-          </button>
-          <button
-            className={`nav-item ${activeTab === "schedules" ? "active" : ""}`}
-            onClick={() => handleTabChange("schedules")}
-          >
-            <span>📅</span> Schedules
-            <span style={{ marginLeft: "auto", opacity: 0.8, fontSize: "12px" }}>{schedules.length}</span>
-          </button>
+    <>
+      <AdminShell
+        groups={groups}
+        activeKey={activeTab}
+        onSelect={(key) => handleTabChange(key as TabKey)}
+        onSignOut={handleSignOut}
+        breadcrumbs={[
+          { label: "Admin", onClick: () => handleTabChange("messages") },
+          { label: config.group },
+          { label: config.label },
+        ]}
+      >
+        <PageHeader
+          title={config.label}
+          description={config.description}
+          actions={
+            <button type="button" onClick={fetchData} className="btn btn-secondary" disabled={loading}>
+              {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="refresh" />}
+              {loading ? "Refreshing…" : "Refresh Data"}
+            </button>
+          }
+        />
 
-          <div className="nav-section-label">HR Management</div>
-          <button
-            className={`nav-item ${activeTab === "applications" ? "active" : ""}`}
-            onClick={() => handleTabChange("applications")}
-          >
-            <span>💼</span> Job Applications
-            <span style={{ marginLeft: "auto", opacity: 0.8, fontSize: "12px" }}>{applications.length}</span>
-          </button>
-        </nav>
-
-        <div style={{ padding: "1.5rem" }}>
-          <button
-            onClick={handleSignOut}
-            className="btn btn-secondary"
-            style={{
-              width: "100%",
-              justifyContent: "center",
-              padding: "10px 16px",
-              fontSize: "14px",
-              background: "rgba(239, 68, 68, 0.12)",
-              color: "#ef4444",
-              border: "1px solid rgba(239, 68, 68, 0.3)",
-            }}
-          >
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="main-content">
-        <header>
-          <div>
-            <div className="hero-badge" style={{ marginBottom: "12px", display: "inline-flex" }}>
-              <span className="dot"></span> Firebase Live Portal
-            </div>
-            <h1 className="hero-title" style={{ fontSize: "32px", fontWeight: 800, margin: 0 }}>
-              Admin <span className="hero-highlight">{activeTab === "messages" ? "Messages" : activeTab === "schedules" ? "Schedules" : "Applications"}</span>
-            </h1>
-            <div style={{ fontSize: "14px", color: "#a1a1aa", marginTop: "6px" }}>
-              Arrow Tech Control Panel › <span style={{ color: "var(--accent)", fontWeight: 600 }}>{activeTab}</span>
-            </div>
-          </div>
-
-          <button
-            onClick={fetchData}
-            className="btn btn-primary"
-            style={{
-              padding: "10px 22px",
-              fontSize: "14px",
-              boxShadow: "0 4px 16px rgba(244, 82, 11, 0.25)",
-            }}
-          >
-            🔄 Refresh Data
-          </button>
-        </header>
-
-        {/* Stats Bar */}
-        <div className="stats-bar">
-          <div className="stat-card">
-            <div className="stat-icon">📧</div>
-            <div>
-              <div style={{ fontSize: "13px", color: "var(--admin-text-muted)" }}>Messages</div>
-              <div className="stat-value">{messages.length}</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon">📅</div>
-            <div>
-              <div style={{ fontSize: "13px", color: "var(--admin-text-muted)" }}>Schedules</div>
-              <div className="stat-value">{schedules.length}</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon">💼</div>
-            <div>
-              <div style={{ fontSize: "13px", color: "var(--admin-text-muted)" }}>Applications (CVs)</div>
-              <div className="stat-value">{applications.length}</div>
-            </div>
-          </div>
+        {/* Overview cards double as section switches */}
+        <div className="admin-stats">
+          {TAB_KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="card admin-stat"
+              aria-pressed={activeTab === key}
+              onClick={() => handleTabChange(key)}
+            >
+              <span className="icon-tile">
+                <Icon name={TABS[key].icon} size={20} />
+              </span>
+              <span>
+                <span className="admin-stat-label">{TABS[key].noun[1]}</span>
+                <span className="admin-stat-value">{isInitialLoad ? "–" : rowsByTab[key].length}</span>
+                {!isInitialLoad ? <span className="admin-stat-hint">{TABS[key].hint(rowsByTab[key])}</span> : null}
+              </span>
+            </button>
+          ))}
         </div>
 
-        {/* Batch Action Bar */}
-        {selectedIds.length > 0 && (
-          <div className="admin-batch-bar">
-            <div className="admin-batch-info">
-              <span>✓</span>
-              <span>{selectedIds.length} {activeTab === "applications" ? "application(s) / CV(s)" : activeTab} selected</span>
-            </div>
-            <div className="admin-batch-actions">
-              <button
-                onClick={() => setSelectedIds([])}
-                className="btn btn-secondary"
-                style={{ padding: "6px 14px", fontSize: "13px" }}
-              >
-                Clear Selection
-              </button>
-              <button
-                onClick={() =>
-                  setDeleteTarget({
-                    ids: selectedIds,
-                    type:
-                      activeTab === "messages"
-                        ? "message"
-                        : activeTab === "schedules"
-                        ? "schedule"
-                        : "application",
-                    title: `${selectedIds.length} selected ${
-                      activeTab === "messages"
-                        ? "messages"
-                        : activeTab === "schedules"
-                        ? "schedules"
-                        : "applications (CVs)"
-                    }`,
-                  })
-                }
-                className="btn-delete"
-                style={{ padding: "7px 16px", fontSize: "13px" }}
-              >
-                🗑️ Delete Selected ({selectedIds.length})
+        {failedTabs.includes(activeTab) && !loading ? (
+          <Alert type="error" className="admin-alert">
+            <strong>Could not load {config.label.toLowerCase()}.</strong> Check your connection and
+            permissions. Any rows shown below may be out of date.
+            <div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={fetchData}>
+                <Icon name="refresh" size={14} />
+                Try again
               </button>
             </div>
+          </Alert>
+        ) : null}
+
+        <div className="card data-panel">
+          <div className="data-toolbar">
+            {selectedIds.length > 0 ? (
+              <div className="data-selection" role="status">
+                <span>
+                  {selectedIds.length}{" "}
+                  {activeTab === "applications" ? "application(s) / CV(s)" : activeTab} selected
+                </span>
+                <button type="button" onClick={() => setSelectedIds([])} className="btn btn-ghost btn-sm">
+                  Clear Selection
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeleteTarget({
+                      ids: selectedIds,
+                      type: config.deleteType,
+                      title: `${selectedIds.length} selected ${
+                        activeTab === "applications" ? "applications (CVs)" : activeTab
+                      }`,
+                    })
+                  }
+                  className="btn btn-danger btn-sm"
+                >
+                  <Icon name="trash" size={14} />
+                  Delete Selected ({selectedIds.length})
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="data-filters">
+                  <div className="input-group">
+                    <Icon name="search" />
+                    <input
+                      type="search"
+                      className="input"
+                      placeholder={`Search ${config.label.toLowerCase()}`}
+                      aria-label={`Search ${config.label.toLowerCase()}`}
+                      value={search}
+                      onChange={(e) => updateSearch(e.target.value)}
+                    />
+                  </div>
+                  {filterOptions.length > 1 ? (
+                    <select
+                      className="input data-filter-select"
+                      aria-label={`Filter by ${config.filter.label.toLowerCase()}`}
+                      value={filterValue}
+                      onChange={(e) => updateFilter(e.target.value)}
+                    >
+                      <option value="">{config.filter.allLabel}</option>
+                      {filterOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option.charAt(0).toUpperCase() + option.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                </div>
+                <span className="data-toolbar-meta" role="status">
+                  {isFiltering
+                    ? `${filteredItems.length} of ${currentItems.length} match`
+                    : `${currentItems.length} total`}
+                </span>
+              </>
+            )}
           </div>
-        )}
 
-        {/* Content Area */}
-        <div className="table-container">
-          {loading ? (
-            <div style={{ padding: "40px", textAlign: "center", color: "var(--admin-text-muted)" }}>
-              Loading data from Firestore...
-            </div>
-          ) : (
-            <>
-              {activeTab === "messages" && (
-                <table>
-                  <thead>
-                    <tr>
-                      <th style={{ width: "40px", textAlign: "center" }}>
-                        <input
-                          type="checkbox"
-                          className="admin-checkbox"
-                          checked={allSelected}
-                          onChange={toggleSelectAll}
-                          aria-label="Select all messages"
-                        />
-                      </th>
-                      <th>Date</th>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Service</th>
-                      <th>Message</th>
-                      <th>Status</th>
-                      <th style={{ width: "120px", textAlign: "center" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {messages.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} style={{ textAlign: "center", color: "var(--admin-text-muted)" }}>
-                          No messages found
-                        </td>
-                      </tr>
-                    ) : (
-                      messages.map((msg) => (
-                        <tr key={msg.id} style={{ background: selectedIds.includes(msg.id) ? "rgba(244, 82, 11, 0.05)" : undefined }}>
-                          <td style={{ textAlign: "center" }}>
-                            <input
-                              type="checkbox"
-                              className="admin-checkbox"
-                              checked={selectedIds.includes(msg.id)}
-                              onChange={() => toggleSelectOne(msg.id)}
-                              aria-label={`Select message from ${msg.name || "user"}`}
-                            />
-                          </td>
-                          <td>{msg.timestamp ? msg.timestamp.toDate().toLocaleString() : "N/A"}</td>
-                          <td>{msg.name || "-"}</td>
-                          <td>{msg.email || "-"}</td>
-                          <td>{msg.service || "-"}</td>
-                          <td style={{ maxWidth: "260px", wordBreak: "break-word" }}>{msg.message || "-"}</td>
-                          <td>
-                            <span className="status-badge">{msg.status || "new"}</span>
-                          </td>
-                          <td style={{ textAlign: "center" }}>
-                            <button
-                              onClick={() =>
-                                setDeleteTarget({
-                                  ids: [msg.id],
-                                  type: "message",
-                                  title: msg.name ? `message from "${msg.name}"` : "this message",
-                                })
-                              }
-                              className="btn-delete"
-                              title="Delete Message"
-                            >
-                              🗑️ Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              )}
-
-              {activeTab === "schedules" && (
-                <table>
-                  <thead>
-                    <tr>
-                      <th style={{ width: "40px", textAlign: "center" }}>
-                        <input
-                          type="checkbox"
-                          className="admin-checkbox"
-                          checked={allSelected}
-                          onChange={toggleSelectAll}
-                          aria-label="Select all schedules"
-                        />
-                      </th>
-                      <th>Date</th>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Scheduled Slot</th>
-                      <th>Platform</th>
-                      <th>Status</th>
-                      <th style={{ width: "120px", textAlign: "center" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {schedules.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} style={{ textAlign: "center", color: "var(--admin-text-muted)" }}>
-                          No schedules found
-                        </td>
-                      </tr>
-                    ) : (
-                      schedules.map((sch) => (
-                        <tr key={sch.id} style={{ background: selectedIds.includes(sch.id) ? "rgba(244, 82, 11, 0.05)" : undefined }}>
-                          <td style={{ textAlign: "center" }}>
-                            <input
-                              type="checkbox"
-                              className="admin-checkbox"
-                              checked={selectedIds.includes(sch.id)}
-                              onChange={() => toggleSelectOne(sch.id)}
-                              aria-label={`Select schedule for ${sch.name || "user"}`}
-                            />
-                          </td>
-                          <td>{sch.timestamp ? sch.timestamp.toDate().toLocaleString() : "N/A"}</td>
-                          <td>{sch.name || "-"}</td>
-                          <td>{sch.email || "-"}</td>
-                          <td>{sch.date ? `${sch.date} (${sch.time})` : "-"}</td>
-                          <td>{sch.videoPlatform || "-"}</td>
-                          <td>
-                            <span className="status-badge">{sch.status || "pending"}</span>
-                          </td>
-                          <td style={{ textAlign: "center" }}>
-                            <button
-                              onClick={() =>
-                                setDeleteTarget({
-                                  ids: [sch.id],
-                                  type: "schedule",
-                                  title: sch.name ? `schedule for "${sch.name}"` : "this schedule",
-                                })
-                              }
-                              className="btn-delete"
-                              title="Delete Schedule"
-                            >
-                              🗑️ Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              )}
-
-              {activeTab === "applications" && (
-                <table>
-                  <thead>
-                    <tr>
-                      <th style={{ width: "40px", textAlign: "center" }}>
-                        <input
-                          type="checkbox"
-                          className="admin-checkbox"
-                          checked={allSelected}
-                          onChange={toggleSelectAll}
-                          aria-label="Select all applications"
-                        />
-                      </th>
-                      <th>Date</th>
-                      <th>Candidate</th>
-                      <th>Position</th>
-                      <th>Experience</th>
-                      <th>CV / Links</th>
-                      <th style={{ width: "120px", textAlign: "center" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {applications.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} style={{ textAlign: "center", color: "var(--admin-text-muted)" }}>
-                          No applications found
-                        </td>
-                      </tr>
-                    ) : (
-                      applications.map((app) => (
-                        <tr key={app.id} style={{ background: selectedIds.includes(app.id) ? "rgba(244, 82, 11, 0.05)" : undefined }}>
-                          <td style={{ textAlign: "center" }}>
-                            <input
-                              type="checkbox"
-                              className="admin-checkbox"
-                              checked={selectedIds.includes(app.id)}
-                              onChange={() => toggleSelectOne(app.id)}
-                              aria-label={`Select application from ${app.name || "candidate"}`}
-                            />
-                          </td>
-                          <td>{app.timestamp ? app.timestamp.toDate().toLocaleString() : "N/A"}</td>
-                          <td>
-                            <strong>{app.name || "-"}</strong>
-                            <br />
-                            <small style={{ color: "var(--admin-text-muted)" }}>{app.email || ""}</small>
-                          </td>
-                          <td>{app.position || "-"}</td>
-                          <td>{app.experience || "-"}</td>
-                          <td>
-                            {app.cvLink ? (
-                              <Link
-                                href={app.cvLink}
-                                target="_blank"
-                                rel="noreferrer"
-                                style={{
-                                  color: "var(--admin-primary)",
-                                  textDecoration: "underline",
-                                  fontWeight: 600,
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "4px",
-                                }}
-                              >
-                                📄 View CV ↗
-                              </Link>
-                            ) : (
-                              "-"
-                            )}
-                            {app.portfolioLink && (
-                              <div style={{ marginTop: "4px" }}>
-                                <Link
-                                  href={app.portfolioLink}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  style={{ color: "var(--admin-text-muted)", fontSize: "12px" }}
-                                >
-                                  Portfolio ↗
-                                </Link>
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ textAlign: "center" }}>
-                            <button
-                              onClick={() =>
-                                setDeleteTarget({
-                                  ids: [app.id],
-                                  type: "application",
-                                  title: app.name ? `CV & application from "${app.name}"` : "this application",
-                                })
-                              }
-                              className="btn-delete"
-                              title="Delete CV & Application"
-                            >
-                              🗑️ Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              )}
-            </>
-          )}
+          <DataTable<AnyDoc>
+            key={activeTab}
+            columns={config.columns}
+            rows={filteredItems}
+            loading={isInitialLoad}
+            selectedIds={selectedIds}
+            onSelectedChange={setSelectedIds}
+            rowLabel={rowLabel}
+            noun={activeTab}
+            resetKey={`${search}|${filterValue}`}
+            rowActions={(row) => (
+              <span className="cell-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setDetailRow(row)}
+                  aria-label={`View ${rowLabel(row)}`}
+                >
+                  <Icon name="eye" size={14} />
+                  View
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger-ghost btn-sm"
+                  onClick={() =>
+                    setDeleteTarget({
+                      ids: [row.id],
+                      type: config.deleteType,
+                      title: config.deleteTitle(row),
+                    })
+                  }
+                  aria-label={`Delete ${rowLabel(row)}`}
+                >
+                  <Icon name="trash" size={14} />
+                  Delete
+                </button>
+              </span>
+            )}
+            empty={
+              <div className="empty-state">
+                <span className="icon-tile">
+                  <Icon name={isFiltering ? "search" : "inbox"} size={20} />
+                </span>
+                {isFiltering ? (
+                  <>
+                    <strong>No matching {activeTab}</strong>
+                    Try a different keyword or clear the filters.
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        setSearch("");
+                        setFilterValue("");
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <strong>No {activeTab} found</strong>
+                    New submissions from the website will appear here.
+                  </>
+                )}
+              </div>
+            }
+          />
         </div>
-      </main>
+      </AdminShell>
+
+      {/* Record detail */}
+      <Dialog
+        open={detailRow !== null}
+        onClose={() => setDetailRow(null)}
+        title={`${config.noun[0]} details`}
+        size="lg"
+        footer={
+          <button type="button" className="btn btn-secondary" onClick={() => setDetailRow(null)}>
+            Close
+          </button>
+        }
+      >
+        {detailRow ? (
+          <dl className="detail-list">
+            {config.details(detailRow).map(([label, value]) => (
+              <div key={label} style={{ display: "contents" }}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </Dialog>
 
       {/* Confirmation Modal */}
-      {deleteTarget && (
-        <div
-          className="admin-modal-overlay"
-          onClick={() => !isDeleting && setDeleteTarget(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="admin-modal-icon">⚠️</div>
-            <h3 className="admin-modal-title">Confirm Deletion</h3>
-            <p className="admin-modal-desc">
-              Are you sure you want to permanently delete {deleteTarget.title || "this item"}?
-              <br />
-              <strong style={{ color: "#ef4444", fontSize: "13px", display: "inline-block", marginTop: "8px" }}>
-                This action cannot be undone and will be permanently removed from Firestore.
-              </strong>
-            </p>
-            <div className="admin-modal-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ padding: "8px 18px", fontSize: "13px" }}
-                onClick={() => setDeleteTarget(null)}
-                disabled={isDeleting}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{
-                  background: "#ef4444",
-                  color: "#ffffff",
-                  padding: "8px 20px",
-                  fontSize: "13px",
-                  borderColor: "#ef4444",
-                }}
-                onClick={confirmDelete}
-                disabled={isDeleting}
-              >
-                {isDeleting ? "Deleting..." : "Yes, Delete Permanently"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title="Confirm Deletion"
+        dismissible={!isDeleting}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setDeleteTarget(null)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </button>
+            <button type="button" className="btn btn-danger" onClick={confirmDelete} disabled={isDeleting}>
+              {isDeleting ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  Deleting…
+                </>
+              ) : (
+                "Yes, Delete Permanently"
+              )}
+            </button>
+          </>
+        }
+      >
+        <p>Are you sure you want to permanently delete {deleteTarget?.title || "this item"}?</p>
+        <p className="dialog-warning">
+          This action cannot be undone and will be permanently removed from Firestore.
+        </p>
+      </Dialog>
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="admin-toast">
-          <span>✅</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
-    </div>
+      <Toast toast={toast} onDismiss={dismissToast} />
+    </>
   );
 }

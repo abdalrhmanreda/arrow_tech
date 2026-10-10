@@ -1,3 +1,5 @@
+import type { IconName } from "@/components/ui/Icon";
+
 export interface HeroData {
   badge: string;
   title: {
@@ -71,7 +73,7 @@ export interface ClientCategory {
 }
 
 export interface ContactDetail {
-  icon: string;
+  icon: IconName;
   label: string;
   value: string;
 }
@@ -180,7 +182,7 @@ export const techData: TechData = {
     { number: "20+", label: "Projects Delivered", count: 20 },
     { number: "20+", label: "Happy Clients", count: 20 },
     { number: "20+", label: "Team Members", count: 20 },
-    { number: "98%", label: "Success Rate %", count: 98 }
+    { number: "98%", label: "Success Rate", count: 98 }
   ],
 
   about: {
@@ -416,12 +418,12 @@ export const techData: TechData = {
     title: "Let's Build Something Great Together",
     description: "Have a project in mind? We'd love to hear from you. Get in touch and let's start the conversation.",
     details: [
-      { icon: "📧", label: "Email", value: "arrows.info.company@gmail.com" },
-      { icon: "📍", label: "Office", value: "6 Octobar, Giza, Egypt" }
+      { icon: "mail", label: "Email", value: "arrows.info.company@gmail.com" },
+      { icon: "mapPin", label: "Office", value: "6 Octobar, Giza, Egypt" }
     ],
     form: {
       title: "Send Message",
-      submitText: "Send Message →"
+      submitText: "Send Message"
     }
   },
 

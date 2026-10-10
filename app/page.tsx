@@ -8,22 +8,30 @@ import Technologies from "@/components/sections/Technologies";
 import Portfolio from "@/components/sections/Portfolio";
 import Schedule from "@/components/sections/Schedule";
 import ContactForm from "@/components/sections/ContactForm";
+import CtaBand from "@/components/sections/CtaBand";
 import Footer from "@/components/sections/Footer";
+import ScrollReveal from "@/components/ScrollReveal";
+import Spotlight from "@/components/Spotlight";
 
 export default function Home() {
   return (
-    <main>
+    <>
       <Navbar currentPath="/" />
-      <Hero />
-      <Stats />
-      <About />
-      <Services />
-      <Process />
-      <Technologies />
-      <Portfolio />
-      <Schedule />
-      <ContactForm />
+      <main id="main">
+        <Hero />
+        <Stats />
+        <About />
+        <Services />
+        <Process />
+        <Technologies />
+        <Portfolio />
+        <CtaBand />
+        <Schedule />
+        <ContactForm />
+      </main>
       <Footer />
-    </main>
+      <ScrollReveal />
+      <Spotlight />
+    </>
   );
 }

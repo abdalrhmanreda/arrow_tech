@@ -1,25 +1,26 @@
 import Link from "next/link";
 import { techData } from "@/lib/techData";
+import Brand from "@/components/ui/Brand";
 
 export default function Footer() {
   const { footer } = techData;
 
   return (
     <footer className="footer">
-      <div className="footer-container">
+      <div className="container">
         <div className="footer-grid">
           <div className="footer-about">
-            <h3>{footer.about.title}</h3>
+            <Brand />
             <p>{footer.about.description}</p>
             <div className="social-links">
-              {footer.about.social.map((soc, idx) => (
+              {footer.about.social.map((soc) => (
                 <a
-                  key={idx}
+                  key={soc.label}
                   href={soc.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="social-link"
-                  aria-label={soc.label}
+                  className="icon-btn"
+                  aria-label={`${soc.label} (opens in a new tab)`}
                   dangerouslySetInnerHTML={
                     soc.iconSvg ? { __html: soc.iconSvg } : undefined
                   }
@@ -30,22 +31,26 @@ export default function Footer() {
             </div>
           </div>
 
-          {footer.links.map((col, idx) => (
-            <div key={idx} className="footer-section">
-              <h4>{col.title}</h4>
+          {footer.links.map((col) => (
+            <nav key={col.title} className="footer-section" aria-label={col.title}>
+              <h2>{col.title}</h2>
               <ul className="footer-links">
-                {col.items.map((item, iIdx) => (
-                  <li key={iIdx}>
+                {col.items.map((item) => (
+                  <li key={item.text}>
                     <Link href={item.href}>{item.text}</Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
 
         <div className="footer-bottom">
           <p>{footer.copyright}</p>
+        </div>
+
+        <div className="footer-wordmark" aria-hidden="true">
+          Arrow Tech
         </div>
       </div>
     </footer>

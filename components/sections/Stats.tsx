@@ -3,67 +3,61 @@
 import { useEffect, useRef, useState } from "react";
 import { techData } from "@/lib/techData";
 
+const DURATION_MS = 1200;
+
 export default function Stats() {
   const { stats } = techData;
-  const [animated, setAnimated] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
-  const [counts, setCounts] = useState<number[]>(stats.map(() => 0));
+  // null renders the final values, which is also what crawlers and reduced-motion users see.
+  const [progress, setProgress] = useState<number | null>(null);
 
   useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame = 0;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && !animated) {
-          setAnimated(true);
-          stats.forEach((item, index) => {
-            const target = item.count;
-            const duration = 2000;
-            const stepTime = 16;
-            const steps = duration / stepTime;
-            const increment = target / steps;
-            let current = 0;
+        if (!entries[0].isIntersecting) return;
+        observer.disconnect();
 
-            const timer = setInterval(() => {
-              current += increment;
-              if (current >= target) {
-                current = target;
-                clearInterval(timer);
-              }
-              setCounts((prev) => {
-                const next = [...prev];
-                next[index] = Math.floor(current);
-                return next;
-              });
-            }, stepTime);
-          });
-        }
+        const start = performance.now();
+        const tick = (now: number) => {
+          const t = Math.min((now - start) / DURATION_MS, 1);
+          if (t < 1) {
+            setProgress(1 - Math.pow(1 - t, 3));
+            frame = requestAnimationFrame(tick);
+          } else {
+            setProgress(null);
+          }
+        };
+        frame = requestAnimationFrame(tick);
       },
       { threshold: 0.2 }
     );
 
-    if (sectionRef.current) {
-      observer.observe(sectionRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, [animated, stats]);
+    observer.observe(section);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   return (
-    <section className="stats" ref={sectionRef}>
-      <div className="stats-container">
-        {stats.map((stat, idx) => {
-          const isPercent = stat.number.includes("%");
-          const displayVal = animated
-            ? `${counts[idx]}${isPercent ? "%" : "+"}`
-            : stat.number;
+    <section className="stats" ref={sectionRef} aria-label="Key figures">
+      <dl className="container stats-container">
+        {stats.map((stat) => {
+          const suffix = stat.number.includes("%") ? "%" : "+";
+          const value = progress === null ? stat.number : `${Math.floor(stat.count * progress)}${suffix}`;
 
           return (
-            <div key={idx} className="stat-item">
-              <span className="stat-number">{displayVal}</span>
-              <span className="stat-label">{stat.label}</span>
+            <div key={stat.label} className="stat-item">
+              <dt className="stat-label">{stat.label}</dt>
+              <dd className="stat-number">{value}</dd>
             </div>
           );
         })}
-      </div>
+      </dl>
     </section>
   );
 }

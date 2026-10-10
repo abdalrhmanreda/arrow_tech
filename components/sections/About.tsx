@@ -4,31 +4,30 @@ export default function About() {
   const { about } = techData;
 
   return (
-    <section className="about" id="about">
-      <div className="about-container">
-        <div className="about-content">
-          <div className="section-badge">{about.badge}</div>
+    <section className="section about" id="about">
+      <div className="container about-container">
+        <div className="about-content" data-reveal>
+          <span className="eyebrow">{about.badge}</span>
           <h2 className="section-title">{about.title}</h2>
           <p className="section-description">{about.description}</p>
-          <div className="about-mission">
-            <p>&ldquo;{about.mission}&rdquo;</p>
-          </div>
+          <p className="about-mission">{about.mission}</p>
         </div>
 
-        <div className="about-values">
-          {about.values.map((val, idx) => (
-            <div key={idx} className="value-card">
-              <div
-                className="value-icon"
+        <ul className="card about-values" data-reveal>
+          {about.values.map((val) => (
+            <li key={val.title} className="value-row">
+              <span
+                className="icon-tile"
+                aria-hidden="true"
                 dangerouslySetInnerHTML={{ __html: val.iconSvg }}
               />
-              <div className="value-info">
+              <div>
                 <h3>{val.title}</h3>
                 <p>{val.text}</p>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );
